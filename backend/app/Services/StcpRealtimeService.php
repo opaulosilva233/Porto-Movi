@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -14,6 +13,8 @@ use Throwable;
 
 final class StcpRealtimeService
 {
+    private const STCP_URL = 'https://stcp.pt/api/network/vehicles';
+
     private const BROKER_URL = 'https://broker.fiware.urbanplatform.portodigital.pt/v2/entities';
 
     private const CACHE_KEY = 'stcp.realtime.current';
@@ -35,58 +36,105 @@ final class StcpRealtimeService
             }
         }
 
-        try {
-            $response = Http::acceptJson()
-                ->connectTimeout(5)
-                ->timeout(12)
-                ->retry(2, 250, fn (Throwable $exception): bool => $exception instanceof ConnectionException)
-                ->get(self::BROKER_URL, ['q' => 'vehicleType==bus', 'limit' => 1000])
-                ->throw();
+        foreach (['stcp' => $this->officialVehicles(...), 'fiware' => $this->brokerVehicles(...)] as $source => $fetch) {
+            try {
+                $vehicles = $fetch($now);
+            } catch (Throwable) {
+                continue;
+            }
+            if ($vehicles === []) {
+                continue;
+            }
 
-            $entities = $response->json();
-            $vehicles = is_array($entities) ? $this->normalize($entities, $now) : [];
+            usort($vehicles, fn (array $a, array $b): int => strnatcasecmp($a['line'], $b['line']));
             $payload = [
-                'ok' => $vehicles !== [],
-                'updatedAt' => $vehicles === []
-                    ? $now->toIso8601String()
-                    : $now->subSeconds(min(array_column($vehicles, 'ageSec')))->toIso8601String(),
+                'ok' => true,
+                'updatedAt' => $now->subSeconds(min(array_column($vehicles, 'ageSec')))->toIso8601String(),
                 'stale' => false,
-                'source' => 'fiware',
+                'source' => $source,
                 'vehicles' => $vehicles,
             ];
 
-            if ($vehicles === []) {
-                $payload['error'] = 'Sem posições GPS recentes da STCP. Os horários programados estão em Paragens.';
-            } else {
-                Cache::put(self::LAST_GOOD_KEY, $payload, self::MAX_POSITION_AGE_SECONDS);
-            }
+            Cache::put(self::LAST_GOOD_KEY, $payload, self::MAX_POSITION_AGE_SECONDS);
             Cache::put(self::CACHE_KEY, $payload, 8);
 
             return $payload;
-        } catch (Throwable) {
-            $lastGood = Cache::get(self::LAST_GOOD_KEY);
-            if (is_array($lastGood)) {
-                $vehicles = [];
-                foreach ($lastGood['vehicles'] as $vehicle) {
-                    $age = $this->observationAge($vehicle['observedAt'], $now);
-                    if ($age !== null) {
-                        $vehicles[] = [...$vehicle, 'ageSec' => $age];
-                    }
-                }
-                if ($vehicles !== []) {
-                    return [...$lastGood, 'ok' => false, 'stale' => true, 'vehicles' => $vehicles, 'error' => 'Não foi possível atualizar o feed em tempo real.'];
-                }
+        }
+
+        $lastGood = Cache::get(self::LAST_GOOD_KEY);
+        $vehicles = [];
+        foreach ($lastGood['vehicles'] ?? [] as $vehicle) {
+            $age = $this->observationAge($vehicle['observedAt'], $now);
+            if ($age !== null) {
+                $vehicles[] = [...$vehicle, 'ageSec' => $age];
+            }
+        }
+
+        $payload = [
+            'ok' => false,
+            'updatedAt' => $vehicles === [] ? $now->toIso8601String() : $lastGood['updatedAt'],
+            'stale' => $vehicles !== [],
+            'source' => $vehicles === [] ? 'stcp' : $lastGood['source'],
+            'vehicles' => $vehicles,
+            'error' => $vehicles === []
+                ? 'Sem posições GPS recentes da STCP. Os horários programados estão em Paragens.'
+                : 'Não foi possível atualizar o feed em tempo real.',
+        ];
+        Cache::put(self::CACHE_KEY, $payload, 8);
+
+        return $payload;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function officialVehicles(CarbonImmutable $now): array
+    {
+        $response = Http::acceptJson()->connectTimeout(2)->timeout(4)->get(self::STCP_URL)->throw()->json();
+        if (($response['success'] ?? false) !== true || ! is_array($response['vehicles'] ?? null)) {
+            return [];
+        }
+
+        $vehicles = [];
+        $patterns = $this->patterns();
+        foreach ($response['vehicles'] as $vehicle) {
+            $id = $vehicle['vehicle_id'] ?? null;
+            $line = strtoupper(trim((string) ($vehicle['route_id'] ?? '')));
+            $lat = $vehicle['latitude'] ?? null;
+            $lon = $vehicle['longitude'] ?? null;
+            $observedAt = $vehicle['timestamp'] ?? $response['timestamp'] ?? null;
+            $age = $this->observationAge($observedAt, $now);
+            if (! is_string($id) || $id === '' || preg_match('/^[A-Z0-9]{1,12}$/D', $line) !== 1
+                || ! is_numeric($lat) || ! is_numeric($lon) || $age === null) {
+                continue;
             }
 
-            return [
-                'ok' => false,
-                'updatedAt' => $now->toIso8601String(),
-                'stale' => false,
-                'source' => 'fiware',
-                'vehicles' => [],
-                'error' => 'O feed em tempo real está temporariamente indisponível.',
+            $pattern = explode('|', $id, 2)[0];
+            $patternInfo = $patterns[$pattern] ?? null;
+            $vehicles[$id] = [
+                'id' => $id,
+                'line' => $line,
+                'pattern' => $patternInfo !== null ? $pattern : null,
+                'headsign' => $patternInfo['headsign'] ?? null,
+                'directionId' => $patternInfo['directionId'] ?? (isset($vehicle['direction_id']) ? (int) $vehicle['direction_id'] : null),
+                'shapeId' => $patternInfo['shapeId'] ?? null,
+                'lat' => (float) $lat,
+                'lon' => (float) $lon,
+                'bearing' => (float) ($vehicle['bearing'] ?? 0),
+                'speedKmh' => null,
+                'observedAt' => $observedAt,
+                'ageSec' => $age,
             ];
         }
+
+        return array_values($vehicles);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function brokerVehicles(CarbonImmutable $now): array
+    {
+        $entities = Http::acceptJson()->connectTimeout(2)->timeout(4)
+            ->get(self::BROKER_URL, ['q' => 'vehicleType==bus', 'limit' => 1000])->throw()->json();
+
+        return is_array($entities) ? $this->normalize($entities, $now) : [];
     }
 
     /**
@@ -162,8 +210,6 @@ final class StcpRealtimeService
                 'ageSec' => $age,
             ];
         }
-
-        usort($vehicles, fn (array $a, array $b): int => strnatcasecmp((string) $a['line'], (string) $b['line']));
 
         return $vehicles;
     }

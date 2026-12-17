@@ -30,7 +30,7 @@ export interface Vehicle {
   lat: number;
   lon: number;
   bearing: number;
-  speedKmh: number;
+  speedKmh: number | null;
   observedAt: string;
   ageSec: number;
 }
@@ -44,7 +44,7 @@ export interface VehiclesPayload {
   updatedAt: string;
   count: number;
   stale: boolean;
-  source: 'fiware';
+  source: 'stcp' | 'fiware';
   vehicles: Vehicle[];
 }
 
@@ -65,7 +65,7 @@ export interface Arrival {
   shapeId: string | null;
   lat: number;
   lon: number;
-  speedKmh: number;
+  speedKmh: number | null;
   distanceM: number;
   etaSeconds: number;
   atStop: boolean;

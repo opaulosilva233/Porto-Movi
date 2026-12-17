@@ -9,13 +9,15 @@ import { getMetroDepartures, type MetroDepartures } from './services/transit';
 
 const REFRESH_MS = 15_000;
 
-function movementLabel(speedKmh: number): string {
+function movementLabel(speedKmh: number | null): string {
+  if (speedKmh === null) return 'Sem dados';
   if (speedKmh < 1) return 'Parado';
   if (speedKmh < 8) return 'Em marcha lenta';
   return 'Em movimento';
 }
 
-function movementClass(speedKmh: number): string {
+function movementClass(speedKmh: number | null): string {
+  if (speedKmh === null) return '';
   if (speedKmh < 1) return 'is-stopped';
   if (speedKmh < 8) return 'is-slow';
   return 'is-moving';
@@ -461,13 +463,13 @@ function TransitView({ operator, onOperatorChange }: { operator: 'stcp' | 'metro
         <section className={`absolute inset-x-3 ${mode === 'stops' ? 'bottom-3' : 'bottom-[72px]'} z-[510] mx-auto max-w-md rounded-[22px] border border-black/5 bg-white p-3 shadow-2xl dark:border-white/10 dark:bg-[#101725]`}>
           <div className="flex items-center gap-3">
             <span className="grid h-12 min-w-14 place-items-center rounded-2xl text-lg font-black shadow-sm" style={{ backgroundColor: lineColor(selected.line), color: lineTextColor(selected.line) }}>{selected.line}</span>
-            <div className="min-w-0 flex-1"><p className="text-[10px] font-extrabold uppercase tracking-[.14em] text-zinc-400">Viatura {selected.id}</p><h2 className="truncate text-base font-extrabold">Linha {selected.line}</h2></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-[10px] font-extrabold uppercase tracking-[.14em] text-zinc-400">{selected.id.includes('|') ? 'Viagem' : 'Viatura'} {selected.id}</p><h2 className="truncate text-base font-extrabold">Linha {selected.line}</h2></div>
             <button className="icon-button !h-9 !w-9" aria-label={selectedStop ? 'Voltar à paragem' : 'Fechar e regressar ao mapa anterior'} onClick={closeVehicle}><X size={17} /></button>
           </div>
           {selectedStop && <p className="mt-1.5 flex items-center gap-1 text-[10px] font-bold text-[#005BAC] dark:text-sky-400"><MapPin size={11} /> A caminho de {selectedStop.name} · percurso completo e viaturas anteriores</p>}
           <div className="mt-2 grid grid-cols-[1.2fr_.85fr_1.25fr] gap-1.5">
             <div className="flex min-w-0 items-center gap-2 rounded-xl bg-zinc-100 px-2.5 py-2 dark:bg-white/5"><span className={`motion-dot ${movementClass(selected.speedKmh)}`} /><div className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-wide text-zinc-400">Estado</span><strong className="mt-0.5 block truncate text-[11px]">{movementLabel(selected.speedKmh)}</strong></div></div>
-            <div className="rounded-xl bg-zinc-100 px-2 py-2 dark:bg-white/5"><span className="block text-[9px] font-bold uppercase tracking-wide text-zinc-400">Velocidade</span><strong className="mt-0.5 block text-[12px] tabular-nums">{Math.round(selected.speedKmh)} <small className="text-[9px] font-bold text-zinc-400">km/h</small></strong></div>
+            <div className="rounded-xl bg-zinc-100 px-2 py-2 dark:bg-white/5"><span className="block text-[9px] font-bold uppercase tracking-wide text-zinc-400">Velocidade</span><strong className="mt-0.5 block text-[12px] tabular-nums">{selected.speedKmh === null ? '—' : `${Math.round(selected.speedKmh)} km/h`}</strong></div>
             <div className="rounded-xl bg-zinc-100 px-2 py-2 dark:bg-white/5"><span className="block text-[9px] font-bold uppercase tracking-wide text-zinc-400">Destino</span><strong className="mt-0.5 block truncate text-[11px]">{selected.headsign ?? directionLabel(selected.directionId)}</strong></div>
           </div>
           <p className="mt-1.5 text-center text-[10px] font-semibold text-zinc-400">Posição atualizada {agoLabel(selected.ageSec)} · {new Date(selected.observedAt).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>

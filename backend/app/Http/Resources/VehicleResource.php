@@ -22,7 +22,7 @@ final class VehicleResource extends JsonResource
             'lat' => (float) $this->resource['lat'],
             'lon' => (float) $this->resource['lon'],
             'bearing' => (float) $this->resource['bearing'],
-            'speedKmh' => (float) $this->resource['speedKmh'],
+            'speedKmh' => $this->resource['speedKmh'],
             'observedAt' => (string) $this->resource['observedAt'],
             'ageSec' => (int) $this->resource['ageSec'],
         ];

@@ -66,6 +66,7 @@ final class StopEndpointsTest extends TestCase
         ]);
         Cache::flush();
         Http::fake([
+            'stcp.pt/api/network/vehicles' => Http::response([], 503),
             'broker.fiware.urbanplatform.portodigital.pt/*' => Http::response([[
                 'id' => 'urn:ngsi-ld:Vehicle:porto:stcp:bus:9999',
                 'annotations' => ['value' => ['stcp:route:201', 'stcp:sentido:0', 'stcp:nr_viagem:TST_0_1|TRIP']],

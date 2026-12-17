@@ -37,7 +37,7 @@ A UNIR utiliza o mesmo painel de paragens e os mesmos cartões de horários da S
 
 ### STCP
 
-As posições são obtidas através da plataforma FIWARE do Porto Digital. O GTFS fornece linhas, destinos, paragens, traçados e horários.
+As posições são obtidas através do mapa público da STCP, com a plataforma FIWARE do Porto Digital como fonte alternativa. O GTFS fornece linhas, destinos, paragens, traçados e horários.
 
 Os tempos de chegada são **estimativas do Porto Movi**, calculadas com base na posição do veículo, distância restante no percurso e velocidade. Não são previsões oficiais da STCP nem incluem um modelo de trânsito. Em caso de falha na atualização das posições, a aplicação pode mostrar a última resposta válida, identificada como tal.
 
