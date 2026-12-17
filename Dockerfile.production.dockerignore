@@ -1,0 +1,9 @@
+**/.env*
+.git
+backend/bootstrap/cache/*.php
+backend/database/*.sqlite*
+backend/storage/app/**
+backend/storage/logs/**
+backend/vendor
+frontend/dist
+frontend/node_modules

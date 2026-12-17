@@ -438,6 +438,9 @@ function TransitView({ operator, onOperatorChange }: { operator: 'stcp' | 'metro
           <button className="icon-button" aria-label="Pesquisar linha ou paragem" onClick={() => setSearchOpen(true)}><Search size={19} /></button>
           <button className="icon-button" aria-label="Alternar tema" onClick={() => setTheme((value) => value === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
         </div>
+        <aside aria-label="Aviso de demonstração" className="mx-auto mt-2 max-w-xl rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-snug text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-[#2b2110] dark:text-amber-100">
+          <strong>Projeto de demonstração.</strong> Criado como exercício de replicação de projetos existentes. Não se destina a ser utilizado para planear viagens ou consultar informação de transportes.
+        </aside>
         <div className="pointer-events-auto mx-auto mt-2 flex w-fit rounded-2xl border border-white/70 bg-white/95 p-1 shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#101827]/95">
           <button aria-pressed={operator === 'stcp' && mode === 'buses'} onClick={() => operator !== 'stcp' ? onOperatorChange('stcp') : changeMode('buses')} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-extrabold transition ${operator === 'stcp' && mode === 'buses' ? 'bg-[#005BAC] text-white' : 'text-zinc-500 dark:text-zinc-300'}`}><BusFront size={14} /> STCP</button>
           {!isMetro && <button aria-pressed={mode === 'stops'} onClick={() => changeMode('stops')} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-extrabold transition ${mode === 'stops' ? 'bg-[#005BAC] text-white' : 'text-zinc-500 dark:text-zinc-300'}`}><MapPin size={14} /> Paragens</button>}

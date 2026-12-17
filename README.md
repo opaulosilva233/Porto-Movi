@@ -2,6 +2,8 @@
 
 **Os transportes do Porto, num só mapa.**
 
+> **Projeto de demonstração.** Criado como exercício de replicação de projetos existentes. Não se destina a ser utilizado para planear viagens ou consultar informação de transportes.
+
 O Porto Movi é um projeto pessoal de Paulo Silva para explorar os transportes públicos do Porto e da Área Metropolitana: ver onde estão os autocarros, encontrar uma paragem e consultar horários e percursos numa interface simples.
 
 Reúne **STCP, Metro do Porto e UNIR**, com vistas próprias para cada rede, pesquisa, favoritos e um mapa interativo. É um projeto em desenvolvimento, construído com React e Laravel, que evolui à medida que são integradas e validadas novas fontes de dados.
