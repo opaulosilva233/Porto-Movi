@@ -153,7 +153,7 @@ function TransitView({ operator, onOperatorChange }: { operator: 'stcp' | 'metro
       setUpdatedAt(result.payload.updatedAt);
       setStale(result.payload.stale);
       setError(result.ok ? null : result.message);
-      setSelected((current) => current ? result.payload.vehicles.find((vehicle) => vehicle.id === current.id) ?? current : null);
+      setSelected((current) => current ? result.payload.vehicles.find((vehicle) => vehicle.id === current.id) ?? null : null);
       if (selectedStopRef.current) {
         const nextArrivals = await getStopArrivals(selectedStopRef.current.id);
         setArrivals(nextArrivals);
@@ -447,11 +447,10 @@ function TransitView({ operator, onOperatorChange }: { operator: 'stcp' | 'metro
           <button aria-pressed={operator === 'unir' && mode === 'buses'} onClick={() => operator !== 'unir' ? onOperatorChange('unir') : changeMode('buses')} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-extrabold ${operator === 'unir' && mode === 'buses' ? 'bg-[#005BAC] text-white' : 'text-zinc-500 dark:text-zinc-300'}`}><BusFront size={14} /> UNIR</button>
           <button aria-pressed={isMetro} onClick={() => onOperatorChange('metro')} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-extrabold transition ${isMetro ? 'bg-[#005BAC] text-white' : 'text-zinc-500 dark:text-zinc-300'}`}><TrainFront size={14} /> Metro</button>
         </div>
+        <div className="mx-auto mt-2 flex max-w-xl justify-center text-center">
+          {loading ? <div className="status-pill"><RefreshCw className="animate-spin" size={12} /> A ligar à rede {operator.toUpperCase()}</div> : error ? <button className="pointer-events-auto status-pill !bg-rose-600 !text-white" onClick={() => void refresh(true)}>{error}</button> : isScheduled ? <div className="status-pill"><Clock3 size={12} /> {stops.length} {isMetro ? 'estações' : 'paragens'} · {hasRealtime ? 'Chegadas em tempo real' : 'Horários programados'}</div> : <div className="status-pill"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {vehicles.length} em circulação · {agoLabel(updatedSeconds)}</div>}
+        </div>
       </header>
-
-      <div className="pointer-events-none absolute inset-x-0 top-[137px] z-[490] flex justify-center px-4 pt-[env(safe-area-inset-top)]">
-        {loading ? <div className="status-pill"><RefreshCw className="animate-spin" size={12} /> A ligar à rede {operator.toUpperCase()}</div> : error ? <button className="pointer-events-auto status-pill !bg-rose-600 !text-white" onClick={() => void refresh(true)}>{error}</button> : isScheduled ? <div className="status-pill"><Clock3 size={12} /> {stops.length} {isMetro ? 'estações' : 'paragens'} · {hasRealtime ? 'Chegadas em tempo real' : 'Horários programados'}</div> : <div className="status-pill"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {vehicles.length} em circulação · {agoLabel(updatedSeconds)}</div>}
-      </div>
 
       <div className="absolute right-3 z-[500] flex flex-col gap-2 sm:right-5" style={{ bottom: selected ? 286 : selectedStop ? 'calc(min(42vh, 390px) + 24px)' : mode === 'stops' ? 210 : 76 }}>
         <button className="map-action" aria-label="Usar a minha localização" onClick={locate}><Crosshair className={locating ? 'animate-pulse' : ''} size={20} /></button>

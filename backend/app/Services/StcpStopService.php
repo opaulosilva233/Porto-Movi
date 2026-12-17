@@ -45,7 +45,7 @@ final class StcpStopService
             ->map(fn (mixed $distance): float => (float) $distance)->all();
         $realtime = $this->realtime->vehicles();
         $matching = array_values(array_filter(
-            $realtime['vehicles'],
+            $realtime['ok'] ? $realtime['vehicles'] : [],
             fn (array $vehicle): bool => is_string($vehicle['pattern'])
                 && is_string($vehicle['shapeId'])
                 && array_key_exists($vehicle['pattern'], $distances),

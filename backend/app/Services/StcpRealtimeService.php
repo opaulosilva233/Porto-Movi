@@ -20,11 +20,14 @@ final class StcpRealtimeService
 
     private const LAST_GOOD_KEY = 'stcp.realtime.last_good';
 
+    private const MAX_POSITION_AGE_SECONDS = 300;
+
     /**
      * @return array{ok: bool, updatedAt: string, stale: bool, source: string, vehicles: array<int, array<string, mixed>>, error?: string}
      */
     public function vehicles(bool $forceRefresh = false): array
     {
+        $now = CarbonImmutable::now('UTC');
         if (! $forceRefresh) {
             $cached = Cache::get(self::CACHE_KEY);
             if (is_array($cached)) {
@@ -41,27 +44,43 @@ final class StcpRealtimeService
                 ->throw();
 
             $entities = $response->json();
+            $vehicles = is_array($entities) ? $this->normalize($entities, $now) : [];
             $payload = [
-                'ok' => true,
-                'updatedAt' => now()->toIso8601String(),
+                'ok' => $vehicles !== [],
+                'updatedAt' => $vehicles === []
+                    ? $now->toIso8601String()
+                    : $now->subSeconds(min(array_column($vehicles, 'ageSec')))->toIso8601String(),
                 'stale' => false,
                 'source' => 'fiware',
-                'vehicles' => is_array($entities) ? $this->normalize($entities) : [],
+                'vehicles' => $vehicles,
             ];
 
+            if ($vehicles === []) {
+                $payload['error'] = 'Sem posições GPS recentes da STCP. Os horários programados estão em Paragens.';
+            } else {
+                Cache::put(self::LAST_GOOD_KEY, $payload, self::MAX_POSITION_AGE_SECONDS);
+            }
             Cache::put(self::CACHE_KEY, $payload, 8);
-            Cache::forever(self::LAST_GOOD_KEY, $payload);
 
             return $payload;
         } catch (Throwable) {
             $lastGood = Cache::get(self::LAST_GOOD_KEY);
             if (is_array($lastGood)) {
-                return [...$lastGood, 'ok' => false, 'stale' => true, 'error' => 'Não foi possível atualizar o feed em tempo real.'];
+                $vehicles = [];
+                foreach ($lastGood['vehicles'] as $vehicle) {
+                    $age = $this->observationAge($vehicle['observedAt'], $now);
+                    if ($age !== null) {
+                        $vehicles[] = [...$vehicle, 'ageSec' => $age];
+                    }
+                }
+                if ($vehicles !== []) {
+                    return [...$lastGood, 'ok' => false, 'stale' => true, 'vehicles' => $vehicles, 'error' => 'Não foi possível atualizar o feed em tempo real.'];
+                }
             }
 
             return [
                 'ok' => false,
-                'updatedAt' => now()->toIso8601String(),
+                'updatedAt' => $now->toIso8601String(),
                 'stale' => false,
                 'source' => 'fiware',
                 'vehicles' => [],
@@ -74,10 +93,9 @@ final class StcpRealtimeService
      * @param  array<int, mixed>  $entities
      * @return array<int, array<string, mixed>>
      */
-    private function normalize(array $entities): array
+    private function normalize(array $entities, CarbonImmutable $now): array
     {
         $vehicles = [];
-        $now = CarbonImmutable::now('UTC');
         $patterns = $this->patterns();
 
         foreach ($entities as $entity) {
@@ -120,12 +138,10 @@ final class StcpRealtimeService
                 continue;
             }
 
-            $observedAt = (string) data_get($entity, 'observationDateTime.value', $now->toIso8601String());
-            try {
-                $observed = CarbonImmutable::parse($observedAt);
-            } catch (Throwable) {
-                $observed = $now;
-                $observedAt = $now->toIso8601String();
+            $observedAt = data_get($entity, 'observationDateTime.value');
+            $age = $this->observationAge($observedAt, $now);
+            if ($age === null) {
+                continue;
             }
 
             $entityId = (string) ($entity['id'] ?? '');
@@ -143,13 +159,28 @@ final class StcpRealtimeService
                 'bearing' => (float) data_get($entity, 'heading.value', data_get($entity, 'bearing.value', 0)),
                 'speedKmh' => round((float) data_get($entity, 'speed.value', 0) * 3.6, 1),
                 'observedAt' => $observedAt,
-                'ageSec' => max(0, (int) $observed->diffInSeconds($now)),
+                'ageSec' => $age,
             ];
         }
 
         usort($vehicles, fn (array $a, array $b): int => strnatcasecmp((string) $a['line'], (string) $b['line']));
 
         return $vehicles;
+    }
+
+    private function observationAge(mixed $value, CarbonImmutable $now): ?int
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            $seconds = CarbonImmutable::parse($value, 'UTC')->diffInSeconds($now);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $seconds >= -60 && $seconds <= self::MAX_POSITION_AGE_SECONDS ? max(0, (int) $seconds) : null;
     }
 
     /**

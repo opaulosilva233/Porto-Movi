@@ -33,4 +33,28 @@ final class RealtimeVehiclesTest extends TestCase
             ->assertJsonPath('data.vehicles.0.line', '107')
             ->assertJsonPath('data.vehicles.0.speedKmh', 14);
     }
+
+    public function test_it_reports_when_the_feed_has_no_recent_gps_positions(): void
+    {
+        Cache::flush();
+        Http::fake([
+            'broker.fiware.urbanplatform.portodigital.pt/*' => Http::response([
+                [
+                    'annotations' => ['value' => ['stcp:route:107']],
+                    'location' => ['value' => ['coordinates' => [-8.5785, 41.1593]]],
+                    'observationDateTime' => ['value' => now()->subDays(13)->toIso8601String()],
+                ],
+                [
+                    'annotations' => ['value' => ['stcp:route:200']],
+                    'location' => ['value' => ['coordinates' => [-8.579, 41.16]]],
+                ],
+            ]),
+        ]);
+
+        $this->getJson('/api/vehicles')
+            ->assertOk()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('data.count', 0)
+            ->assertJsonPath('data.vehicles', []);
+    }
 }
