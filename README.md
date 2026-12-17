@@ -47,7 +47,7 @@ As estações, os percursos e os horários são importados do [GTFS oficial do M
 
 Uma partida só é identificada como tempo real quando a resposta da fonte o confirma. As restantes são apresentadas como programadas; supressões são assinaladas quando fornecidas. Esta integração não mostra a posição GPS dos metros.
 
-O endereço GTFS definido no código aponta para uma publicação específica. **É necessário atualizar o feed quando forem publicados novos horários.** A interface avisa quando o calendário importado não abrange o dia consultado.
+O endereço GTFS definido no código é o ficheiro indicado na página oficial. **É necessário repetir a importação quando forem publicados novos horários.** A interface avisa quando o calendário importado não abrange o dia consultado.
 
 ### UNIR
 

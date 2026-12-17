@@ -6,6 +6,6 @@ return [
     'gtfs_url' => env('STCP_GTFS_URL'),
     'gtfs_dataset_api_url' => env(
         'STCP_GTFS_DATASET_API_URL',
-        'https://opendata.porto.digital/api/3/action/package_show?id=horarios-paragens-e-rotas-em-formato-gtfs-stcp',
+        'https://dadosabertos.cm-porto.pt/api/3/action/package_show?id=71490e40-9e19-11f1-84ed-6abdb6d5cf34',
     ),
 ];
